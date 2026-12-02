@@ -196,12 +196,139 @@
             #toast-container > * { width:100%; }
             [id$="Modal"] > div { max-height:92vh; overflow-y:auto; }
         }
+    
+        /* === PENYERAGAMAN TOOLBAR & TOMBOL AKSI === */
+        .iat-export-center {
+            gap: .75rem !important;
+        }
+        .iat-export-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: .5rem;
+            min-width: 0;
+        }
+        .iat-export-scope {
+            min-height: 36px;
+            border: 1px solid #cbd5e1;
+            border-radius: .5rem;
+            padding: .4rem .7rem;
+            background: #fff;
+            color: #334155;
+            font-size: .78rem;
+            font-weight: 600;
+            max-width: 100%;
+        }
+        .iat-format-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: .4rem !important;
+            min-width: 0;
+        }
+        .iat-format-actions button {
+            min-height: 36px;
+            padding: .45rem .7rem !important;
+            border-radius: .55rem !important;
+            font-size: .75rem !important;
+            line-height: 1.1;
+            white-space: nowrap;
+            justify-content: center;
+            box-shadow: none !important;
+        }
+        #main-scroll-area button,
+        #main-scroll-area select {
+            touch-action: manipulation;
+        }
+
+        @media (max-width: 640px) {
+            #main-scroll-area {
+                padding: .75rem !important;
+            }
+            .iat-export-center {
+                align-items: stretch !important;
+                flex-direction: column;
+                padding: .85rem !important;
+            }
+            .iat-export-center > div:first-child {
+                width: 100%;
+            }
+            .iat-export-actions {
+                width: 100%;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                gap: .45rem;
+            }
+            .iat-export-scope {
+                width: 100%;
+                grid-column: 1 / -1;
+            }
+            .iat-export-actions .iat-format-actions {
+                grid-column: 1 / -1;
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                width: 100%;
+            }
+            .iat-export-actions .iat-format-actions button {
+                width: 100%;
+                min-width: 0;
+                padding: .55rem .25rem !important;
+                font-size: .72rem !important;
+            }
+            .iat-format-actions {
+                width: 100%;
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+            .iat-format-actions button {
+                width: 100%;
+                min-width: 0;
+                padding: .55rem .25rem !important;
+                font-size: .72rem !important;
+            }
+            /* Baris judul halaman dan kontrol tidak saling bertumpuk */
+            #main-scroll-area section > .bg-white.flex,
+            #main-scroll-area section > div.bg-white > .flex.justify-between,
+            #main-scroll-area section > div.bg-white > div.flex.justify-between {
+                flex-wrap: wrap;
+                gap: .65rem;
+            }
+            /* Tombol aksi dalam toolbar lebih mudah disentuh di layar HP */
+            #main-scroll-area .flex.items-center.gap-2 > button,
+            #main-scroll-area .flex.flex-wrap.items-center.gap-2 > button {
+                min-height: 36px;
+            }
+        }
+
     </style>
 </head>
 <body class="flex h-screen w-screen bg-slate-50">
 
     <!-- Toast Notification Container (Fixed Z-Index) -->
     <div id="toast-container" class="fixed top-4 right-4 flex flex-col gap-2 z-[999999] pointer-events-none"></div>
+
+    <!-- Modal Foto Profil -->
+    <div id="profileModal" class="fixed inset-0 z-[100000] hidden items-center justify-center bg-slate-950/60 p-4">
+        <div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
+            <div class="flex items-center justify-between gap-3 mb-4">
+                <div><h3 class="text-lg font-extrabold text-slate-800">Foto Profil</h3><p class="text-xs text-slate-500 mt-1">Foto tersimpan di Google Drive dan terhubung ke akun Anda.</p></div>
+                <button onclick="closeProfileModal()" class="w-9 h-9 rounded-lg bg-slate-100 text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="flex flex-col items-center gap-3 py-3">
+                <img id="profile-preview" src="" alt="Preview foto profil" class="w-28 h-28 rounded-full object-cover bg-slate-100 border-4 border-slate-200">
+                <div class="text-sm font-bold text-slate-800" id="profile-account-name">Akun</div>
+                <label class="w-full cursor-pointer rounded-xl border border-dashed border-cyan-400 bg-cyan-50 p-4 text-center text-sm font-bold text-cyan-800 hover:bg-cyan-100">
+                    <i class="fa-solid fa-camera mr-2"></i>Pilih Foto dari Perangkat
+                    <input id="profile-file-input" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="previewProfilePhoto(event)">
+                </label>
+                <p class="text-[11px] text-slate-500 text-center">Format JPG, PNG, WEBP. Foto otomatis diperkecil agar proses upload lebih cepat.</p>
+            </div>
+            <div class="flex gap-2 mt-3">
+                <button onclick="closeProfileModal()" class="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600">Batal</button>
+                <button id="btn-save-profile" onclick="saveProfilePhoto()" class="flex-1 rounded-xl bg-cyan-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-cyan-800"><i class="fa-solid fa-cloud-arrow-up mr-2"></i>Simpan Foto</button>
+            </div>
+        </div>
+    </div>
 
     <!-- Overlay Sidebar -->
     <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-40 hidden transition-opacity duration-300 opacity-0 backdrop-blur-sm"></div>
@@ -218,6 +345,9 @@
             <div id="sidebar-username-display" class="flex items-center text-sm font-semibold text-slate-200">
                 <i class="fa-solid fa-user-circle mr-2 text-indigo-400 text-lg"></i> Memuat...
             </div>
+            <button onclick="openProfileModal()" class="mt-3 w-full py-2 px-3 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 text-xs font-bold rounded-lg border border-cyan-400/20 flex items-center justify-center">
+                <i class="fa-solid fa-camera mr-2"></i> Foto Profil
+            </button>
             <button onclick="logout()" class="mt-3 w-full py-1.5 px-3 bg-rose-500/10 hover:bg-rose-500 hover:text-white text-rose-400 text-xs font-bold rounded transition border border-rose-500/20 flex items-center justify-center">
                 <i class="fa-solid fa-right-from-bracket mr-2"></i> Keluar / Logout
             </button>
@@ -1548,7 +1678,9 @@
         });
 
         let currentUser = null;
-        let currentRole = null; 
+        let currentRole = null;
+        let currentProfilePhoto = '';
+        let _selectedProfileFile = null; 
 
         let currentDate = new Date();
         let selectedDate = new Date();
@@ -1830,14 +1962,16 @@
                 _resetBtn();
                 if (res.status !== 'success') return showToast(res.message || 'Login gagal', 'error');
                 _authToken = res.token;
-                try { localStorage.setItem('iat_token', res.token); localStorage.setItem('iat_user', JSON.stringify({ username: res.username, role: res.role })); } catch(e) {}
-                _selesaiLogin({ username: res.username, role: res.role });
+                try { localStorage.setItem('iat_token', res.token); localStorage.setItem('iat_user', JSON.stringify({ username: res.username, role: res.role, profilePhoto: res.profilePhoto || '' })); } catch(e) {}
+                _selesaiLogin({ username: res.username, role: res.role, profilePhoto: res.profilePhoto || '' });
             })
             .catch(() => { _resetBtn(); showToast('Tidak bisa terhubung ke server. Periksa internet.', 'error'); });
         }
 
         function _selesaiLogin(acc) {
             currentUser = acc.username; currentRole = acc.role;
+            currentProfilePhoto = acc.profilePhoto || '';
+            try { const savedUser = JSON.parse(localStorage.getItem('iat_user') || '{}'); savedUser.profilePhoto = currentProfilePhoto; localStorage.setItem('iat_user', JSON.stringify(savedUser)); } catch(e) {}
             document.getElementById('loginModal').style.display = 'none';
             applyRolePermissions();
             if (!acc.silent) showToast(`Selamat datang, ${currentUser.toUpperCase()}`);
@@ -1859,14 +1993,90 @@
         function _pulihkanSesi() {
             try {
                 const u = JSON.parse(localStorage.getItem('iat_user') || 'null');
-                if (_authToken && u && u.username) { _selesaiLogin({ username: u.username, role: u.role, silent: true }); return true; }
+                if (_authToken && u && u.username) { _selesaiLogin({ username: u.username, role: u.role, profilePhoto: u.profilePhoto || '', silent: true }); return true; }
             } catch(e) {}
             return false;
         }
 
+        function openProfileModal() {
+            if (!currentUser) return showToast('Silakan login terlebih dahulu.', 'error');
+            _selectedProfileFile = null;
+            const input = document.getElementById('profile-file-input');
+            if (input) input.value = '';
+            document.getElementById('profile-account-name').textContent = currentUser;
+            document.getElementById('profile-preview').src = currentProfilePhoto || '';
+            document.getElementById('profile-preview').style.display = currentProfilePhoto ? 'block' : 'none';
+            const modal = document.getElementById('profileModal');
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+        }
+        function closeProfileModal() {
+            const modal = document.getElementById('profileModal');
+            modal.classList.add('hidden'); modal.classList.remove('flex');
+        }
+        function previewProfilePhoto(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            if (!['image/jpeg','image/png','image/webp'].includes(file.type)) {
+                event.target.value = ''; return showToast('Gunakan foto JPG, PNG, atau WEBP.', 'error');
+            }
+            _selectedProfileFile = file;
+            const reader = new FileReader();
+            reader.onload = e => {
+                const img = document.getElementById('profile-preview');
+                img.src = e.target.result; img.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+        }
+        async function _profileImagePayload(file) {
+            const dataUrl = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+            const img = await new Promise((resolve, reject) => {
+                const image = new Image(); image.onload = () => resolve(image); image.onerror = reject; image.src = dataUrl;
+            });
+            const maxSide = 500, scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            const compressed = canvas.toDataURL('image/jpeg', 0.82);
+            return { base64: compressed.split(',')[1], mimeType: 'image/jpeg' };
+        }
+        async function saveProfilePhoto() {
+            if (!_selectedProfileFile) return showToast('Pilih foto terlebih dahulu.', 'error');
+            const btn = document.getElementById('btn-save-profile');
+            const original = btn.innerHTML;
+            btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Mengunggah...';
+            try {
+                const imageData = await _profileImagePayload(_selectedProfileFile);
+                const payload = _auth({ action: 'saveProfilePhoto', data: imageData });
+                const response = await fetch(WEB_APP_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+                const result = await response.json();
+                if (result.status !== 'success' || !result.fileUrl) {
+                    _cekSesi(result); throw new Error(result.message || 'Foto profil gagal disimpan.');
+                }
+                currentProfilePhoto = result.fileUrl + '&t=' + Date.now();
+                try {
+                    const savedUser = JSON.parse(localStorage.getItem('iat_user') || '{}');
+                    savedUser.profilePhoto = currentProfilePhoto;
+                    localStorage.setItem('iat_user', JSON.stringify(savedUser));
+                } catch(e) {}
+                applyRolePermissions();
+                closeProfileModal();
+                showToast('Foto profil berhasil disimpan ke database.', 'success');
+            } catch (error) {
+                showToast(error.message || 'Gagal mengunggah foto profil.', 'error');
+            } finally {
+                btn.disabled = false; btn.innerHTML = original;
+            }
+        }
+
         function applyRolePermissions() {
             const sbUser = document.getElementById('sidebar-username-display');
-            if(sbUser) sbUser.innerHTML = `<i class="fa-solid fa-user-circle mr-2 text-indigo-400 text-lg"></i> <div class="truncate flex-grow">${currentUser}</div> <span class="ml-2 text-[8px] bg-indigo-600/30 border border-indigo-500/50 px-1.5 py-0.5 rounded text-indigo-200 uppercase">${currentRole}</span>`;
+            if(sbUser) sbUser.innerHTML = `${currentProfilePhoto ? `<img src="${currentProfilePhoto}" class="w-9 h-9 rounded-full object-cover mr-2 border border-cyan-300/60" alt="Foto profil">` : `<span class="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center mr-2 text-cyan-300"><i class="fa-solid fa-user"></i></span>`} <div class="truncate flex-grow">${currentUser}</div> <span class="ml-2 text-[8px] bg-indigo-600/30 border border-indigo-500/50 px-1.5 py-0.5 rounded text-indigo-200 uppercase">${currentRole}</span>`;
             
             if(currentRole === 'admin') {
                 document.getElementById('btn-kelola-proyek').classList.remove('hidden');
