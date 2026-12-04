@@ -2138,7 +2138,33 @@
 
                     // Data server = base; perubahan lokal yang belum tersimpan diterapkan ulang
                     _terimaDataServer(data, _baseMaps);
+// UPDATE FOTO PROFIL DARI DATABASE TERBARU
+if (currentUser) {
+    const akunAktif = (accounts || []).find(
+        a => String(a.username).toLowerCase() ===
+             String(currentUser).toLowerCase()
+    );
 
+    if (akunAktif) {
+        currentProfilePhoto = akunAktif.profilePhoto || '';
+
+        // Perbarui cache sesi agar tidak menggunakan URL lama
+        try {
+            const savedUser = JSON.parse(
+                localStorage.getItem('iat_user') || '{}'
+            );
+
+            savedUser.profilePhoto = currentProfilePhoto;
+            localStorage.setItem(
+                'iat_user',
+                JSON.stringify(savedUser)
+            );
+        } catch (e) {}
+
+        // Render ulang foto di sidebar
+        applyRolePermissions();
+    }
+}
                     // Otomatis tangkap project & category baru jika ada yang tidak terdaftar
                     jobdeskTasks.forEach(t => {
                         if (t.projectName && !projects.includes(t.projectName)) projects.push(t.projectName);
