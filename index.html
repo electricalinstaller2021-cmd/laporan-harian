@@ -1425,6 +1425,48 @@
         let _authToken = null;
         try { _authToken = localStorage.getItem('iat_token') || sessionStorage.getItem('iat_token'); } catch(e) {}
         function _auth(payload) { return Object.assign({}, payload, { token: _authToken }); }
+
+        // ==========================================
+        // MEMUAT FOTO PROFIL PRIVAT MELALUI APPS SCRIPT
+        // Gambar dikirim sebagai Base64 setelah token sesi divalidasi.
+        // ==========================================
+        async function _muatFotoProfilAman() {
+            if (!currentProfilePhotoUrl || !_authToken) {
+                currentProfilePhoto = '';
+                applyRolePermissions();
+                return;
+            }
+
+            try {
+                const response = await fetch(WEB_APP_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(_auth({
+                        action: 'getProfilePhoto',
+                        data: {}
+                    }))
+                });
+
+                const result = await response.json();
+                if (result.status !== 'success' || !result.base64 || !result.mimeType) {
+                    _cekSesi(result);
+                    throw new Error(result.message || 'Foto profil tidak dapat dimuat.');
+                }
+
+                currentProfilePhoto = `data:${result.mimeType};base64,${result.base64}`;
+                applyRolePermissions();
+
+                const preview = document.getElementById('profile-preview');
+                if (preview) {
+                    preview.src = currentProfilePhoto;
+                    preview.style.display = 'block';
+                }
+            } catch (error) {
+                console.error('Gagal memuat foto profil:', error);
+                currentProfilePhoto = '';
+                applyRolePermissions();
+            }
+        }
         function _cekSesi(result) {
             if (result && result.code === 'AUTH') {
                 try { localStorage.removeItem('iat_token'); localStorage.removeItem('iat_user'); sessionStorage.removeItem('iat_token'); } catch(e) {}
@@ -1680,6 +1722,7 @@
         let currentUser = null;
         let currentRole = null;
         let currentProfilePhoto = '';
+        let currentProfilePhotoUrl = ''; // URL Drive privat dari sheet Accounts
         let _selectedProfileFile = null; 
 
         let currentDate = new Date();
@@ -1970,10 +2013,12 @@
 
         function _selesaiLogin(acc) {
             currentUser = acc.username; currentRole = acc.role;
-            currentProfilePhoto = acc.profilePhoto || '';
-            try { const savedUser = JSON.parse(localStorage.getItem('iat_user') || '{}'); savedUser.profilePhoto = currentProfilePhoto; localStorage.setItem('iat_user', JSON.stringify(savedUser)); } catch(e) {}
+            currentProfilePhotoUrl = acc.profilePhoto || '';
+            currentProfilePhoto = '';
+            try { const savedUser = JSON.parse(localStorage.getItem('iat_user') || '{}'); savedUser.profilePhoto = currentProfilePhotoUrl; localStorage.setItem('iat_user', JSON.stringify(savedUser)); } catch(e) {}
             document.getElementById('loginModal').style.display = 'none';
             applyRolePermissions();
+            _muatFotoProfilAman();
             if (!acc.silent) showToast(`Selamat datang, ${currentUser.toUpperCase()}`);
             
             document.getElementById('form-date').value = formatDateForInput(new Date());
@@ -2066,15 +2111,16 @@
                 if (result.status !== 'success' || !result.fileUrl) {
                     _cekSesi(result); throw new Error(result.message || 'Foto profil gagal disimpan.');
                 }
-                currentProfilePhoto = result.fileUrl + '&t=' + Date.now();
+                currentProfilePhotoUrl = result.fileUrl;
+                currentProfilePhoto = '';
                 try {
                     const savedUser = JSON.parse(localStorage.getItem('iat_user') || '{}');
-                    savedUser.profilePhoto = currentProfilePhoto;
+                    savedUser.profilePhoto = currentProfilePhotoUrl;
                     localStorage.setItem('iat_user', JSON.stringify(savedUser));
                 } catch(e) {}
-                applyRolePermissions();
+                await _muatFotoProfilAman();
                 closeProfileModal();
-                showToast(result.warning || 'Foto profil berhasil disimpan ke Drive dan ditampilkan pada sheet Accounts.', result.warning ? 'info' : 'success');
+                showToast(result.warning || 'Foto profil berhasil disimpan dan ditampilkan.', result.warning ? 'info' : 'success');
             } catch (error) {
                 showToast(error.message || 'Gagal mengunggah foto profil.', 'error');
             } finally {
@@ -2138,33 +2184,7 @@
 
                     // Data server = base; perubahan lokal yang belum tersimpan diterapkan ulang
                     _terimaDataServer(data, _baseMaps);
-// UPDATE FOTO PROFIL DARI DATABASE TERBARU
-if (currentUser) {
-    const akunAktif = (accounts || []).find(
-        a => String(a.username).toLowerCase() ===
-             String(currentUser).toLowerCase()
-    );
 
-    if (akunAktif) {
-        currentProfilePhoto = akunAktif.profilePhoto || '';
-
-        // Perbarui cache sesi agar tidak menggunakan URL lama
-        try {
-            const savedUser = JSON.parse(
-                localStorage.getItem('iat_user') || '{}'
-            );
-
-            savedUser.profilePhoto = currentProfilePhoto;
-            localStorage.setItem(
-                'iat_user',
-                JSON.stringify(savedUser)
-            );
-        } catch (e) {}
-
-        // Render ulang foto di sidebar
-        applyRolePermissions();
-    }
-}
                     // Otomatis tangkap project & category baru jika ada yang tidak terdaftar
                     jobdeskTasks.forEach(t => {
                         if (t.projectName && !projects.includes(t.projectName)) projects.push(t.projectName);
