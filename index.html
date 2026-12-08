@@ -782,6 +782,7 @@
                                 <button onclick="changeMonth(-1)" class="p-2 rounded-lg border border-slate-200 hover:bg-slate-100 transition text-slate-600"><i class="fa-solid fa-chevron-left"></i></button>
                                 <button onclick="resetToToday()" class="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition">Hari Ini</button>
                                 <button onclick="changeMonth(1)" class="p-2 rounded-lg border border-slate-200 hover:bg-slate-100 transition text-slate-600"><i class="fa-solid fa-chevron-right"></i></button>
+                                <button id="btn-sync-google-calendar" onclick="syncGoogleCalendarFromWeb()" class="admin-only px-3 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition"><i class="fa-brands fa-google mr-1"></i> Sinkron Google Calendar</button>
                                 <div class="iat-format-actions flex items-center gap-2 flex-wrap"><button onclick="exportView('jadwal','excel')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-2 rounded-lg text-xs font-bold transition shadow-sm flex items-center"><i class="fa-solid fa-file-excel mr-1.5"></i> Excel</button><button onclick="exportView('jadwal','pdf')" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-2 rounded-lg text-xs font-bold transition shadow-sm flex items-center"><i class="fa-solid fa-file-pdf mr-1.5"></i> PDF</button><button onclick="exportView('jadwal','csv')" class="bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 px-3 py-2 rounded-lg text-xs font-bold transition shadow-sm flex items-center"><i class="fa-solid fa-file-csv mr-1.5"></i> CSV</button></div>
                             </div>
                         </div>
@@ -2320,6 +2321,9 @@
                 }
                 const h = _terimaDataServer(result.data, sentMaps);
                 _renderSetelahSinkron(h.pilihanBerubah);
+                if (result.calendarSync && result.calendarSync.error) {
+                    showToast('Data tersimpan, tetapi Google Calendar belum tersinkron: ' + result.calendarSync.error, 'error');
+                }
                 if (result.conflicts && result.conflicts.length) {
                     showToast(result.conflicts.map(c => c.message).join('\n'), 'error');
                 }
@@ -3391,6 +3395,29 @@
         function updateSelectedDateDisplay(d) {
             document.getElementById('daily-task-date').innerText = `${String(d.getDate()).padStart(2, '0')} ${monthNames[d.getMonth()]} ${d.getFullYear()}`;
             document.getElementById('daily-task-day').innerText = dayNames[d.getDay()];
+        }
+
+        async function syncGoogleCalendarFromWeb() {
+            if (currentRole !== 'admin') return showToast('Hanya Admin yang dapat menyinkronkan Google Calendar.', 'error');
+            const btn = document.getElementById('btn-sync-google-calendar');
+            const original = btn ? btn.innerHTML : '';
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Menyinkronkan...'; }
+            try {
+                const response = await fetch(WEB_APP_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(_auth({ action: 'syncGoogleCalendar', data: {} }))
+                });
+                const result = await response.json();
+                _cekSesi(result);
+                if (result.status !== 'success') throw new Error(result.message || 'Sinkronisasi Google Calendar gagal.');
+                const s = result.calendarSync || {};
+                showToast(`Google Calendar tersinkron. Dibuat: ${s.created || 0}, diperbarui: ${s.updated || 0}, dihapus: ${s.deleted || 0}.`, 'success');
+            } catch (err) {
+                showToast(err.message || 'Tidak dapat menghubungi Google Calendar.', 'error');
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = original; }
+            }
         }
 
         function renderJobdeskCalendar() {
