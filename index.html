@@ -4918,9 +4918,11 @@
                 newAdditionalTasks.push({
                     id: generateId(),
                     projectName: project,
-                    category: "Lain-Lain",
-                    name: ADDITIONAL_TASK_NAME,
-                    subTask: item.text,
+                    // Simpan nama pekerjaan sebagai nama jobdesk sebenarnya,
+                    // bukan sebagai subTask di bawah label umum.
+                    category: "Pekerjaan Tambahan",
+                    name: item.text,
+                    subTask: "",
                     startDate: date,
                     endDate: date,
                     pic: selectedWorkers[0],
@@ -5253,87 +5255,50 @@
             openModal('reportDetailModal');
         }
 
-        function _reportWAText(r, withLinks) {
+        function _reportWAText(r, withLinks = true) {
             let msg = `*LAPORAN HARIAN LAPANGAN IAT*\n\n`;
-            msg += `🏢 *Proyek:* ${r.project}\n`;
-            msg += `📅 *Tanggal:* ${r.date}\n`;
-            msg += `👷 *Pekerja:* ${(r.workers||[]).join(', ')}\n\n`;
-            msg += `*✅ PEKERJAAN SELESAI:*\n${r.workDone}\n\n`;
-            if(r.issues) msg += `*⚠️ KENDALA / ISU:*\n${r.issues}\n\n`;
+            msg += `🏢 *Proyek:* ${r.project || '-'}\n`;
+            msg += `📅 *Tanggal:* ${r.date || '-'}\n`;
+            msg += `👷 *Pekerja:* ${(r.workers || []).join(', ')}\n\n`;
+            msg += `*✅ PEKERJAAN SELESAI:*\n${r.workDone || '-'}\n\n`;
+            if (r.issues) msg += `*⚠️ KENDALA / ISU:*\n${r.issues}\n\n`;
+
+            // WhatsApp link tidak dapat menyertakan lampiran foto secara otomatis.
+            // Sertakan URL foto sebagai tautan agar penerima dapat membukanya.
+            if (withLinks) {
+                const photoLinks = [1, 2, 3, 4, 5]
+                    .map(i => r[`photo${i}`])
+                    .filter(Boolean);
+                if (photoLinks.length) {
+                    msg += `*📎 DOKUMENTASI FOTO:*\n`;
+                    photoLinks.forEach((url, i) => { msg += `Foto ${i + 1}: ${url}\n`; });
+                }
+            }
             return msg.trim();
         }
 
-        function _waShareButton(files, text) {
-            // Tombol konfirmasi: browser butuh klik baru setelah foto selesai diunduh
-            const old = document.getElementById('waShareOverlay'); if(old) old.remove();
-            const ov = document.createElement('div');
-            ov.id = 'waShareOverlay';
-            ov.className = 'fixed inset-0 z-[9999] bg-black/50 flex items-center justify-center p-4';
-            ov.innerHTML = `<div class="bg-white rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl">
-                <i class="fa-brands fa-whatsapp text-5xl text-[#25D366] mb-3"></i>
-                <div class="font-bold text-slate-800 mb-1">${files.length} foto siap dikirim</div>
-                <div class="text-xs text-slate-500 mb-4">Pilih WhatsApp pada menu bagikan.</div>
-                <button id="waShareGo" class="w-full bg-[#25D366] hover:bg-[#128C7E] text-white font-bold py-2.5 rounded-xl mb-2">Bagikan ke WhatsApp</button>
-                <button id="waShareCancel" class="w-full text-slate-500 text-sm py-2">Batal</button></div>`;
-            document.body.appendChild(ov);
-            ov.querySelector('#waShareCancel').onclick = () => ov.remove();
-            ov.querySelector('#waShareGo').onclick = async () => {
-                try { await navigator.share({ files, text }); }
-                catch(err) { if(err && err.name !== 'AbortError') _waFallback(files, text); }
-                ov.remove();
-            };
-        }
-
-        function _waFallback(files, text) {
-            // Perangkat tanpa fitur bagikan file (mis. laptop): unduh foto, lalu buka WA
-            files.forEach(f => {
-                const a = document.createElement('a');
-                a.href = URL.createObjectURL(f); a.download = f.name;
-                document.body.appendChild(a); a.click(); a.remove();
-            });
-            if(files.length) showToast('Foto diunduh. Lampirkan file foto di chat WhatsApp.', 'success');
-            window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
-        }
-
-        async function shareReportWA() {
-            if(!currentViewReport) return;
-            const r = currentViewReport;
-            const text = _reportWAText(r);
-            const ids = [];
-            for(let i=1; i<=5; i++) {
-                const u = r[`photo${i}`]; if(!u) continue;
-                const m = u.match(/\/d\/([a-zA-Z0-9_-]+)/) || u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-                if(m) ids.push(m[1]);
+        function shareReportWA() {
+            if (!currentViewReport) {
+                showToast('Data laporan tidak ditemukan.', 'error');
+                return;
             }
-            if(!ids.length) { window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank'); return; }
 
-            const btn = document.getElementById('btnShareReportWA');
-            const orig = btn ? btn.innerHTML : '';
-            if(btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Menyiapkan foto...'; }
+            const text = _reportWAText(currentViewReport, true);
+            // Tidak mengisi nomor tujuan. WhatsApp dibuka dengan pesan siap kirim,
+            // lalu PIC sendiri memilih kontak/grup tujuan di dalam aplikasi WA.
+            const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+            const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+
             try {
-                const res = await fetch(WEB_APP_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(_auth({ action: "getPhotoFiles", data: { ids } })) });
-                const json = await res.json();
-                if(json.status !== 'success') throw new Error(json.message || 'Gagal mengambil foto');
-                const safe = (r.project||'laporan').replace(/[^a-zA-Z0-9_-]+/g,'_');
-                const files = (json.files||[]).map((f, i) => {
-                    const bin = atob(f.base64); const arr = new Uint8Array(bin.length);
-                    for(let k=0; k<bin.length; k++) arr[k] = bin.charCodeAt(k);
-                    const ext = (f.mimeType.split('/')[1] || 'jpg').replace('jpeg','jpg');
-                    return new File([arr], `${safe}_${(r.date||'').replace(/[^0-9]/g,'')}_foto${i+1}.${ext}`, { type: f.mimeType });
-                });
-                if(navigator.canShare && files.length && navigator.canShare({ files })) {
-                    try { await navigator.share({ files, text }); }
-                    catch(err) {
-                        if(err && err.name === 'NotAllowedError') _waShareButton(files, text);
-                        else if(err && err.name !== 'AbortError') _waFallback(files, text);
-                    }
+                if (isMobile) {
+                    // Navigasi langsung membantu browser meneruskan tautan ke aplikasi WA.
+                    window.location.href = waUrl;
                 } else {
-                    _waFallback(files, text);
+                    const win = window.open(waUrl, '_blank', 'noopener,noreferrer');
+                    if (!win) window.location.href = waUrl;
                 }
-            } catch(err) {
-                showToast('Gagal menyiapkan foto: ' + err.message, 'error');
-            } finally {
-                if(btn) { btn.disabled = false; btn.innerHTML = orig; }
+            } catch (err) {
+                window.location.href = waUrl;
             }
         }
 
